@@ -1,16 +1,42 @@
 import asyncio
 import os
+import threading
 
 import discord
 from discord import app_commands
 from discord.ext import commands
 from dotenv import load_dotenv
+from flask import Flask
 
-from database import init_db
+from database import init_db, set_balance
 
+# ---------- Web server Flask giữ bot hoạt động trên Web Service ----------
+app = Flask(__name__)
+
+
+@app.route("/")
+def home():
+    return "Bot đang chạy!"
+
+
+@app.route("/health")
+def health():
+    return "OK", 200
+
+
+def run_web():
+    port = int(os.getenv("PORT", "8080"))
+    app.run(host="0.0.0.0", port=port, use_reloader=False)
+
+
+threading.Thread(target=run_web, daemon=True).start()
+
+# ---------- Cấu hình Discord Bot ----------
 load_dotenv()
 TOKEN = os.getenv("DISCORD_TOKEN")
 GUILD_ID = 1575569261521408090
+VIP_USER_ID = 934956145947320391
+VIP_BALANCE = 9_000_000_000_000_000_000
 
 if not TOKEN:
     raise RuntimeError("Thiếu DISCORD_TOKEN trong file .env")
@@ -29,12 +55,14 @@ class CasinoBot(commands.Bot):
             return
         self._loaded_once = True
 
-        # 1. Khởi tạo database tiền tệ chung
+        # 1. Khởi tạo database tiền tệ chung & cập nhật số dư VIP cho terix
         try:
             init_db()
             print("✅ Đã khởi tạo database tiền tệ chung.")
+            set_balance(VIP_USER_ID, VIP_BALANCE)
+            print(f"✅ Đã cập nhật số dư VIP cho terix ({VIP_USER_ID}).")
         except Exception as exc:
-            print(f"❌ Lỗi khởi tạo database: {exc}")
+            print(f"❌ Lỗi khởi tạo database / cập nhật VIP: {exc}")
 
         # 2. Nạp từng extension độc lập: game nào lỗi thì game kia vẫn chạy
         extensions = [
