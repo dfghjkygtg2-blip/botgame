@@ -1,0 +1,8 @@
+.env
+*.sqlite3
+*.sqlite3-journal
+backup_*.sqlite3
+__pycache__/
+*.py[cod]
+.venv/
+venv/
